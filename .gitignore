@@ -1,0 +1,8 @@
+.env*
+data/
+repos*/
+.keys/
+deploy-drill/.keys/
+deploy-drill/results/
+__pycache__/
+*.part

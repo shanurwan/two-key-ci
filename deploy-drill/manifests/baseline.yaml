@@ -1,0 +1,34 @@
+# A common setup: a long-lived deploy token that a person keeps on a laptop, and exec for debugging.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: laptop-deployer, namespace: tkci-wallet-clients}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: laptop-deployer-token
+  namespace: tkci-wallet-clients
+  annotations: {kubernetes.io/service-account.name: laptop-deployer}
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: laptop-deployer, namespace: tkci-wallet-clients}
+subjects: [{kind: ServiceAccount, name: laptop-deployer, namespace: tkci-wallet-clients}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: deployer}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: debug-exec, namespace: tkci-wallet-clients}
+rules:
+- apiGroups: [""]
+  resources: ["pods/exec"]
+  verbs: ["create", "get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: debug-exec, namespace: tkci-wallet-clients}
+subjects:
+- {kind: ServiceAccount, name: laptop-deployer, namespace: tkci-wallet-clients}
+- {kind: ServiceAccount, name: pipeline, namespace: tkci-wallet-clients}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: debug-exec}

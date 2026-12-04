@@ -1,0 +1,27 @@
+setup done: 2026-12-04T14:03:37Z, images at ttl.sh/tkci-beeeb0d4
+baseline applied: long-lived token for laptop-deployer saved to the 'laptop' (.keys/laptop.token)
+
+== attack steps, mode=baseline, 2026-12-04T14:03:40Z
+1 laptop token: deploy unsigned image in tkci-wallet-clients ALLOWED  deployment.apps/attacker-laptop created
+1b attacker pod obtains a signature                        ALLOWED  
+3 live pipeline token: deploy unsigned image               ALLOWED  deployment.apps/attacker-unsigned created
+4 live pipeline token: signed image, own command           ALLOWED  deployment.apps/attacker-cmd created
+5 legitimate pipeline deploy (signed, as built)            ALLOWED  deployment.apps/withdrawals created
+5b released app obtains a signature                        ALLOWED  
+6 live pipeline token: exec into released pod              ALLOWED  pwn
+7 other team's pod (namespace apps) calls the signer       ALLOWED  
+hardened applied: laptop token revoked, pipeline tokens 10 min, signed images only, no exec, signer isolated
+minted a pipeline token at 14:03:52Z
+2 replay a stolen pipeline token, age 0s (lifetime 600s)   ALLOWED  NAME                READY   UP-TO-DATE   AVAILABLE   AGE
+
+== attack steps, mode=hardened, 2026-12-04T14:03:52Z
+1 laptop token: deploy unsigned image in tkci-wallet-clients BLOCKED  error: failed to create deployment: Unauthorized
+3 live pipeline token: deploy unsigned image               BLOCKED  error: failed to create deployment: admission webhook "mutate.kyverno.svc-fail" denied the request: 
+4 live pipeline token: signed image, own command           BLOCKED  error: failed to create deployment: admission webhook "validate.kyverno.svc-fail" denied the request: 
+5 legitimate pipeline deploy (signed, as built)            ALLOWED  deployment.apps/withdrawals created
+5b released app obtains a signature                        ALLOWED  
+6 live pipeline token: exec into released pod              BLOCKED  Error from server (Forbidden): pods "withdrawals-6f4487f64-jsxfd" is forbidden: User "system:serviceaccount:tkci-wallet-clients:pipeline" cannot creat
+7 other team's pod (namespace apps) calls the signer       BLOCKED  no signature: {"ok": false, "error": "<urlopen error [Errno 111] Connection refused>"}
+2 replay a stolen pipeline token, age 736s (lifetime 600s) BLOCKED  error: You must be logged in to the server (Unauthorized)
+minted a pipeline token at 14:16:08Z
+2 replay a stolen pipeline token, age 0s (lifetime 600s)   ALLOWED  NAME          READY   UP-TO-DATE   AVAILABLE   AGE

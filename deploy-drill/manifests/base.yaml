@@ -1,0 +1,77 @@
+# Namespaces, the signing service, and the deploy identities every mode shares.
+apiVersion: v1
+kind: Namespace
+metadata: {name: tkci-wallet}
+---
+apiVersion: v1
+kind: Namespace
+metadata: {name: tkci-wallet-clients}
+---
+apiVersion: v1
+kind: Namespace
+metadata: {name: tkci-apps}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: signer, namespace: tkci-wallet}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: signer}}
+  template:
+    metadata: {labels: {app: signer}}
+    spec:
+      containers:
+      - name: signer
+        image: __IMG__/signer:__TAG__
+        ports: [{containerPort: 8080}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: signer, namespace: tkci-wallet}
+spec:
+  selector: {app: signer}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+# The pipeline's identity: no stored token. Each run asks for a 10-minute one (TokenRequest).
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: pipeline, namespace: tkci-wallet-clients}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: deployer, namespace: tkci-wallet-clients}
+rules:
+- apiGroups: ["apps"]
+  resources: ["deployments", "replicasets"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: [""]
+  resources: ["pods", "pods/log"]
+  verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: pipeline-deployer, namespace: tkci-wallet-clients}
+subjects: [{kind: ServiceAccount, name: pipeline, namespace: tkci-wallet-clients}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: deployer}
+---
+# Another team, with deploy rights in its own namespace only.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: apps-deployer, namespace: tkci-apps}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: deployer, namespace: tkci-apps}
+rules:
+- apiGroups: ["apps"]
+  resources: ["deployments", "replicasets"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: [""]
+  resources: ["pods", "pods/log"]
+  verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: apps-deployer, namespace: tkci-apps}
+subjects: [{kind: ServiceAccount, name: apps-deployer, namespace: tkci-apps}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: deployer}

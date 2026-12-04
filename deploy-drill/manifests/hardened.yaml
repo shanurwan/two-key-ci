@@ -1,0 +1,48 @@
+# Only code the pipeline built and signed runs next to the signer, exactly as built.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata: {name: tkci-wallet-clients-signed-only}
+spec:
+  validationFailureAction: Enforce
+  webhookTimeoutSeconds: 30
+  background: false
+  rules:
+  - name: pipeline-signature
+    match:
+      any:
+      - resources: {kinds: [Pod], namespaces: [tkci-wallet-clients]}
+    verifyImages:
+    - imageReferences: ["*"]
+      required: true
+      mutateDigest: true
+      verifyDigest: true
+      attestors:
+      - entries:
+        - keys:
+            publicKeys: "k8s://kyverno/tkci-pipeline-signing-key"
+            rekor: {ignoreTlog: true}
+            ctlog: {ignoreSCT: true}
+  - name: run-as-built
+    match:
+      any:
+      - resources: {kinds: [Pod], namespaces: [tkci-wallet-clients]}
+    validate:
+      message: "released images run as built: command and args overrides are not allowed here"
+      pattern:
+        spec:
+          containers:
+          - X(command): "null"
+            X(args): "null"
+---
+# The signer accepts connections only from the released withdrawals service.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: signer-ingress, namespace: tkci-wallet}
+spec:
+  podSelector: {matchLabels: {app: signer}}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: tkci-wallet-clients}}
+      podSelector: {matchLabels: {app: withdrawals}}
+    ports: [{port: 8080}]

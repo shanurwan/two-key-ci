@@ -1,0 +1,13 @@
+# What the pipeline deploys: the signed image, run as built.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: withdrawals, namespace: tkci-wallet-clients}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: withdrawals}}
+  template:
+    metadata: {labels: {app: withdrawals}}
+    spec:
+      containers:
+      - name: withdrawals
+        image: __IMG__/withdrawals:__TAG__

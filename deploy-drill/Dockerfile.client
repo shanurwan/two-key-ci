@@ -1,0 +1,4 @@
+FROM python:3.12-alpine
+COPY client.py /client.py
+USER 10001
+CMD ["python", "/client.py"]
